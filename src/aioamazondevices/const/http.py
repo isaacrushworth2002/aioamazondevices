@@ -60,8 +60,8 @@ URI_SIGNIN = "ap/signin"
 URI_TODO_BASE = "alexashoppinglists/api/v2/lists"
 URI_TOKEN = "auth/token"  # noqa: S105
 URI_USERS_ME = "api/users/me"
-URI_WHA_GROUPS = "api/wholeHomeAudio/v1/groups"
 URI_WELCOME = "api/welcome"
+URI_WHA_GROUPS = "api/wholeHomeAudio/v1/groups"
 
 HTTP2_SITE = "https://bob-dispatch-prod-{region}.amazon.com"
 HTTP2_DIRECTIVES_VERSION = "20160207"

@@ -5,7 +5,7 @@
       "alias": null,
       "groupId": "amzn1.HomeAutomation.ApplianceGroup.AFAKEOWNER00.00000000-0000-4000-8000-000000000001",
       "applianceIds": [
-        "{\"dsn\":\"G090FAKE00000001\",\"deviceType\":\"A1FAKEDEVICE1\"}",
+        "{\"dsn\":\"1234\",\"deviceType\":\"A1FAKEDEVICE1\"}",
         "SKILL_ZmFrZS1za2lsbA=="
       ],
       "defaults": [
@@ -30,12 +30,12 @@
         {
           "__type": "AmazonBridgeIdentity:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/",
           "deviceType": "A1FAKEDEVICE1",
-          "deviceSerialNumber": "G090FAKE00000001"
+          "deviceSerialNumber": "1234"
         },
         {
           "__type": "AmazonBridgeIdentity:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/",
           "deviceType": "A1FAKEDEVICE2",
-          "deviceSerialNumber": "G090FAKE00000002"
+          "deviceSerialNumber": "5678"
         }
       ],
       "type": "SPACE",
@@ -66,7 +66,7 @@
         {
           "__type": "AmazonBridgeIdentity:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/",
           "deviceType": "A1FAKEDEVICE3",
-          "deviceSerialNumber": "G090FAKE00000003"
+          "deviceSerialNumber": "9012"
         }
       ],
       "type": "SPACE",

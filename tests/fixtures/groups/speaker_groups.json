@@ -7,12 +7,12 @@
       "members": [
         {
           "deviceType": "A1FAKEDEVICE1",
-          "dsn": "G090FAKE00000001",
+          "dsn": "1234",
           "speakerChannel": "all"
         },
         {
           "deviceType": "A1FAKEDEVICE2",
-          "dsn": "G090FAKE00000002",
+          "dsn": "5678",
           "speakerChannel": "all"
         }
       ],
@@ -27,12 +27,12 @@
       "members": [
         {
           "deviceType": "A1FAKEDEVICE1",
-          "dsn": "G090FAKE00000001",
+          "dsn": "1234",
           "speakerChannel": "all"
         },
         {
           "deviceType": "A1FAKEDEVICE3",
-          "dsn": "G090FAKE00000003",
+          "dsn": "9012",
           "speakerChannel": "all"
         }
       ],

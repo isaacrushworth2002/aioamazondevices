@@ -94,6 +94,7 @@ class AmazonGroupHandler:
                     default["defaultId"]["deviceSerialNumber"]
                     for default in room.get("defaults", [])
                     if default.get("defaultType") == DEFAULT_TYPE_AUDIO
+                    and default.get("defaultId", {}).get("deviceSerialNumber")
                 ),
                 None,
             )

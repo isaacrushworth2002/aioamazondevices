@@ -21,9 +21,16 @@ from aioamazondevices.const.http import (
 )
 from aioamazondevices.structures import AmazonDevice, AmazonRoom, AmazonSpeakerGroup
 
-from .const import FIXTURES_DIR, TEST_DEVICE_TYPE, TEST_SERIAL_1, TEST_SERIAL_2
+from .const import (
+    FIXTURES_DIR,
+    TEST_DEVICE_TYPE,
+    TEST_SERIAL_1,
+    TEST_SERIAL_2,
+    TEST_SERIAL_3,
+)
 
-# Shaped like the real Alexa responses, with fake ids, serials and names.
+# Synthetic fixtures, trimmed to the fields used and shaped like the real Alexa
+# responses, with fake ids, serials and names.
 SPEAKER_GROUPS_RESPONSE = json.loads(
     (FIXTURES_DIR / "groups" / "speaker_groups.json").read_text()
 )
@@ -38,7 +45,7 @@ BRIDGE_IDENTITY_TYPE = "AmazonBridgeIdentity:http://internal.amazon.com/coral/co
 SPEAKER_GROUP = AmazonSpeakerGroup(
     id=GROUP_ID,
     name="Fake Party",
-    members=["G090FAKE00000001", "G090FAKE00000002"],
+    members=[TEST_SERIAL_1, TEST_SERIAL_2],
     category="USER_CREATED_MRM",
 )
 
@@ -73,7 +80,7 @@ async def test_get_speaker_groups(
         AmazonSpeakerGroup(
             id="fedcba9876543210fedcba9876543210",
             name="Fake Room One",
-            members=["G090FAKE00000001", "G090FAKE00000003"],
+            members=[TEST_SERIAL_1, TEST_SERIAL_3],
             category="USER_MODIFIED_SPACE_MRM",
         ),
     ]
@@ -107,14 +114,14 @@ async def test_get_rooms(
         AmazonRoom(
             id=ROOM_1_ID,
             name="Fake Room One",
-            device_serials=["G090FAKE00000001", "G090FAKE00000002"],
+            device_serials=[TEST_SERIAL_1, TEST_SERIAL_2],
             audio_default_group_id=GROUP_ID,
             raw=room_1,
         ),
         AmazonRoom(
             id=ROOM_2_ID,
             name="Fake Room Two",
-            device_serials=["G090FAKE00000003"],
+            device_serials=[TEST_SERIAL_3],
             audio_default_group_id=None,
             raw=room_2,
         ),
@@ -123,6 +130,22 @@ async def test_get_rooms(
         method=HTTPMethod.GET,
         url=URL.joinpath(api._session_state_data.alexa_website_url, URI_PHOENIX_GROUP),
     )
+
+
+@pytest.mark.anyio
+async def test_get_rooms_default_without_id(
+    api: AmazonEchoApi, mock_json_response: Callable[[dict[str, Any]], AsyncMock]
+) -> None:
+    """An audio default without an id is ignored instead of failing the call."""
+    raw = {
+        **ROOMS_RESPONSE["applianceGroups"][1],
+        "defaults": [{"defaultType": "AUDIO"}],
+    }
+    mock_json_response({"applianceGroups": [raw]})
+
+    rooms = await api.get_rooms()
+
+    assert [room.audio_default_group_id for room in rooms] == [None]
 
 
 @pytest.mark.anyio
