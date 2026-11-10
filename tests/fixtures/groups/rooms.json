@@ -1,0 +1,102 @@
+{
+  "applianceGroups": [
+    {
+      "name": "Fake Room One",
+      "alias": null,
+      "groupId": "amzn1.HomeAutomation.ApplianceGroup.AFAKEOWNER00.00000000-0000-4000-8000-000000000001",
+      "applianceIds": [
+        "{\"dsn\":\"G090FAKE00000001\",\"deviceType\":\"A1FAKEDEVICE1\"}",
+        "SKILL_ZmFrZS1za2lsbA=="
+      ],
+      "defaults": [
+        {
+          "defaultType": "AUDIO",
+          "endpointType": "MRMG",
+          "defaultId": {
+            "__type": "AmazonBridgeIdentity:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/",
+            "deviceType": "A3C9PE6TNYLTCH",
+            "deviceSerialNumber": "0123456789abcdef0123456789abcdef"
+          }
+        }
+      ],
+      "chrEndpoints": [
+        {
+          "__type": "ChrEntityIdentifier:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/",
+          "entityId": "00000000-0000-4000-8000-0000000000a1",
+          "entityType": "APPLIANCE"
+        }
+      ],
+      "dmsEndpoints": [
+        {
+          "__type": "AmazonBridgeIdentity:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/",
+          "deviceType": "A1FAKEDEVICE1",
+          "deviceSerialNumber": "G090FAKE00000001"
+        },
+        {
+          "__type": "AmazonBridgeIdentity:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/",
+          "deviceType": "A1FAKEDEVICE2",
+          "deviceSerialNumber": "G090FAKE00000002"
+        }
+      ],
+      "type": "SPACE",
+      "childIds": [],
+      "defaultMetadataByType": {
+        "audio": {
+          "selectedBy": "USER",
+          "managedBy": "MANUAL",
+          "processingStatus": "SUCCESS",
+          "lastUpdatedMillis": 1700000000000000,
+          "message": null,
+          "defaultSelection": null
+        }
+      },
+      "implicitTargetingByType": {
+        "audio": "ON"
+      },
+      "associatedUnitIds": null
+    },
+    {
+      "name": "Fake Room Two",
+      "alias": null,
+      "groupId": "amzn1.HomeAutomation.ApplianceGroup.AFAKEOWNER00.00000000-0000-4000-8000-000000000002",
+      "applianceIds": [],
+      "defaults": [],
+      "chrEndpoints": [],
+      "dmsEndpoints": [
+        {
+          "__type": "AmazonBridgeIdentity:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/",
+          "deviceType": "A1FAKEDEVICE3",
+          "deviceSerialNumber": "G090FAKE00000003"
+        }
+      ],
+      "type": "SPACE",
+      "childIds": [],
+      "defaultMetadataByType": {
+        "audio": {
+          "selectedBy": "USER",
+          "managedBy": "MANUAL",
+          "processingStatus": "SUCCESS",
+          "lastUpdatedMillis": 1700000000000000,
+          "message": null,
+          "defaultSelection": null
+        }
+      },
+      "implicitTargetingByType": {
+        "audio": "OFF"
+      },
+      "associatedUnitIds": null
+    },
+    {
+      "name": "Fake Other Group",
+      "alias": null,
+      "groupId": "amzn1.HomeAutomation.ApplianceGroup.AFAKEOWNER00.00000000-0000-4000-8000-000000000003",
+      "applianceIds": [],
+      "defaults": [],
+      "chrEndpoints": [],
+      "dmsEndpoints": [],
+      "type": "GROUP",
+      "childIds": [],
+      "associatedUnitIds": null
+    }
+  ]
+}

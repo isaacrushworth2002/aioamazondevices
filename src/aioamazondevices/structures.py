@@ -4,7 +4,7 @@
 """Structures module for Amazon devices."""
 
 from collections.abc import Callable, Coroutine
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from os import PathLike
@@ -286,3 +286,25 @@ class AmazonDropInStatus(StrEnum):
     ALL = "All"
     HOME = "Home"
     OFF = "Off"
+
+
+@dataclass
+class AmazonSpeakerGroup:
+    """Amazon speaker group (multi-room audio group)."""
+
+    id: str
+    name: str
+    members: list[str]  # serial numbers of the member devices
+    category: str  # e.g. USER_CREATED_MRM, WHACS_CREATED_MRM
+
+
+@dataclass
+class AmazonRoom:
+    """Amazon room, with its preferred audio speakers."""
+
+    id: str
+    name: str
+    device_serials: list[str]
+    audio_default_group_id: str | None
+    # Full room as returned by Alexa, needed to update the room
+    raw: dict[str, Any] = field(repr=False, default_factory=dict)

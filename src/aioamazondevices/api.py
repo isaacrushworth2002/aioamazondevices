@@ -33,6 +33,7 @@ from .const.metadata import (
 from .exceptions import CannotSetFeature, NoOnlineDevicesError
 from .http_wrapper import AmazonHttpWrapper, AmazonSessionStateData
 from .implementation.dnd import AmazonDnDHandler
+from .implementation.group import AmazonGroupHandler
 from .implementation.history import AmazonHistoryHandler
 from .implementation.http2 import AmazonHTTP2Client
 from .implementation.notification import AmazonNotificationHandler
@@ -50,9 +51,11 @@ from .structures import (
     AmazonMediaState,
     AmazonMusicProvider,
     AmazonPushMessage,
+    AmazonRoom,
     AmazonSaveDataConfig,
     AmazonSchedule,
     AmazonSequenceType,
+    AmazonSpeakerGroup,
     AmazonVocalRecord,
     AmazonVolumeState,
 )
@@ -140,6 +143,11 @@ class AmazonEchoApi:
         )
 
         self._todo_handler = AmazonToDoHandler(
+            http_wrapper=self._http_wrapper,
+            session_state_data=self._session_state_data,
+        )
+
+        self._group_handler = AmazonGroupHandler(
             http_wrapper=self._http_wrapper,
             session_state_data=self._session_state_data,
         )
@@ -852,6 +860,36 @@ class AmazonEchoApi:
         items = await self._todo_handler.get_list_items(list_id)
 
         return {item.id: item for item in items}
+
+    async def get_speaker_groups(self) -> list[AmazonSpeakerGroup]:
+        """Return speaker groups."""
+        return await self._group_handler.get_speaker_groups()
+
+    async def get_rooms(self) -> list[AmazonRoom]:
+        """Return rooms."""
+        return await self._group_handler.get_rooms()
+
+    async def set_room_audio_default(
+        self, room: AmazonRoom, group: AmazonSpeakerGroup | None
+    ) -> None:
+        """Set the preferred speakers of a room, or clear them with None."""
+        await self._group_handler.set_room_audio_default(room, group)
+
+    async def create_speaker_group(
+        self, name: str, members: list[AmazonDevice]
+    ) -> None:
+        """Create a speaker group, list the groups again to find its id."""
+        await self._group_handler.create_speaker_group(name, members)
+
+    async def update_speaker_group(
+        self, group: AmazonSpeakerGroup, name: str, members: list[AmazonDevice]
+    ) -> None:
+        """Rename a speaker group and replace its members."""
+        await self._group_handler.update_speaker_group(group, name, members)
+
+    async def delete_speaker_group(self, group: AmazonSpeakerGroup) -> None:
+        """Delete a speaker group."""
+        await self._group_handler.delete_speaker_group(group)
 
     async def restart_device(self, device: AmazonDevice) -> None:
         """Restart a device."""
