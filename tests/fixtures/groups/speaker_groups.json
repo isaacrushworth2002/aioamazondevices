@@ -1,0 +1,44 @@
+{
+  "groups": [
+    {
+      "clusterType": "A3C9PE6TNYLTCH",
+      "essid": null,
+      "id": "0123456789abcdef0123456789abcdef",
+      "members": [
+        {
+          "deviceType": "A1FAKEDEVICE1",
+          "dsn": "1234",
+          "speakerChannel": "all"
+        },
+        {
+          "deviceType": "A1FAKEDEVICE2",
+          "dsn": "5678",
+          "speakerChannel": "all"
+        }
+      ],
+      "mrmCategory": "USER_CREATED_MRM",
+      "name": "Fake Party",
+      "tupleCategory": "audio"
+    },
+    {
+      "clusterType": "A3C9PE6TNYLTCH",
+      "essid": null,
+      "id": "fedcba9876543210fedcba9876543210",
+      "members": [
+        {
+          "deviceType": "A1FAKEDEVICE1",
+          "dsn": "1234",
+          "speakerChannel": "all"
+        },
+        {
+          "deviceType": "A1FAKEDEVICE3",
+          "dsn": "9012",
+          "speakerChannel": "all"
+        }
+      ],
+      "mrmCategory": "USER_MODIFIED_SPACE_MRM",
+      "name": "Fake Room One",
+      "tupleCategory": "audio"
+    }
+  ]
+}
