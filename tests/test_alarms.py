@@ -15,7 +15,7 @@ from aioamazondevices.implementation import notification
 from aioamazondevices.implementation.alarm import AmazonAlarmHandler
 from aioamazondevices.structures import AmazonAlarm, AmazonDevice
 
-from .const import TEST_SERIAL_1, TEST_SERIAL_2
+from .const import TEST_DEVICE_TYPE, TEST_SERIAL_1, TEST_SERIAL_2
 
 # A Wednesday.
 NOW = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
@@ -48,10 +48,10 @@ def _alarm(
 ) -> dict[str, Any]:
     """Build an alarm as returned by the notifications API."""
     return {
-        "id": f"A1B2C3-{serial}-{notification_index}",
+        "id": f"{TEST_DEVICE_TYPE}-{serial}-{notification_index}",
         "notificationIndex": notification_index,
         "type": "Alarm",
-        "deviceType": "A1B2C3",
+        "deviceType": TEST_DEVICE_TYPE,
         "deviceSerialNumber": serial,
         "status": "ON",
         "alarmLabel": None,
@@ -90,7 +90,7 @@ async def test_get_alarms(
 
     assert alarms == [
         AmazonAlarm(
-            id=f"A1B2C3-{TEST_SERIAL_1}-idx-1",
+            id=f"{TEST_DEVICE_TYPE}-{TEST_SERIAL_1}-idx-1",
             status="ON",
             label="Work",
             repeat_days=[],
@@ -98,7 +98,7 @@ async def test_get_alarms(
             raw_data=_alarm(alarmLabel="Work"),
         ),
         AmazonAlarm(
-            id=f"A1B2C3-{TEST_SERIAL_1}-idx-2",
+            id=f"{TEST_DEVICE_TYPE}-{TEST_SERIAL_1}-idx-2",
             status="OFF",
             label=None,
             repeat_days=[],
