@@ -14,6 +14,7 @@ from aiohttp import ClientSession
 from aiosignal import Signal
 from anyio import Path
 
+from aioamazondevices.implementation.alarm import AmazonAlarmHandler
 from aioamazondevices.implementation.communication import AlexaCommunicationsHandler
 from aioamazondevices.implementation.device import AmazonDeviceHandler
 from aioamazondevices.implementation.feature import AmazonFeatureHandler
@@ -40,6 +41,7 @@ from .implementation.notification import AmazonNotificationHandler
 from .implementation.sequence import AmazonSequenceHandler
 from .login import AmazonLogin
 from .structures import (
+    AmazonAlarm,
     AmazonDevice,
     AmazonDeviceSensor,
     AmazonDropInStatus,
@@ -146,6 +148,11 @@ class AmazonEchoApi:
         )
 
         self._communication_handler = AlexaCommunicationsHandler(
+            http_wrapper=self._http_wrapper,
+            session_state_data=self._session_state_data,
+        )
+
+        self._alarm_handler = AmazonAlarmHandler(
             http_wrapper=self._http_wrapper,
             session_state_data=self._session_state_data,
         )
@@ -791,6 +798,10 @@ class AmazonEchoApi:
         await self._dnd_handler.set_do_not_disturb(device, enable)
         # Amazon sends no push event for some devices, e.g. Echo Show
         await self._apply_dnd_state(device.serial_number, enable)
+
+    async def get_alarms(self, device: AmazonDevice) -> list[AmazonAlarm]:
+        """Return all alarms of a device, including disabled ones."""
+        return await self._alarm_handler.get_alarms(device)
 
     async def call_feature_operation(
         self,

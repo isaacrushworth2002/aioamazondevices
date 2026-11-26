@@ -1,0 +1,176 @@
+# Copyright 2024 Simone Chemelli and contributors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Tests for the Alexa alarms handler."""
+
+from collections.abc import Callable
+from copy import deepcopy
+from datetime import UTC, datetime
+from typing import Any
+from unittest.mock import AsyncMock
+
+import pytest
+
+from aioamazondevices.api import AmazonEchoApi
+from aioamazondevices.implementation import notification
+from aioamazondevices.implementation.alarm import AmazonAlarmHandler
+from aioamazondevices.structures import AmazonAlarm, AmazonDevice
+
+from .const import (
+    TEST_DEVICE_TYPE,
+    TEST_SERIAL_1,
+    TEST_SERIAL_2,
+    FrozenDatetime,
+)
+
+
+@pytest.fixture(autouse=True)
+def frozen_now(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Freeze the time seen by the notification module."""
+    monkeypatch.setattr(notification, "datetime", FrozenDatetime)
+
+
+def _alarm(
+    notification_index: str = "idx-1",
+    *,
+    serial: str = TEST_SERIAL_1,
+    **fields: object,
+) -> dict[str, Any]:
+    """Build an alarm as returned by the notifications API."""
+    return {
+        "id": f"{TEST_DEVICE_TYPE}-{serial}-{notification_index}",
+        "notificationIndex": notification_index,
+        "type": "Alarm",
+        "deviceType": TEST_DEVICE_TYPE,
+        "deviceSerialNumber": serial,
+        "status": "ON",
+        "alarmLabel": None,
+        "originalDate": "2026-10-29",
+        "originalTime": "07:30:00.000",
+        **fields,
+    }
+
+
+@pytest.fixture
+def handler(api: AmazonEchoApi) -> AmazonAlarmHandler:
+    """Return the alarm handler."""
+    return api._alarm_handler
+
+
+@pytest.mark.anyio
+async def test_get_alarms(
+    handler: AmazonAlarmHandler,
+    make_device: Callable[..., AmazonDevice],
+    mock_json_response: Callable[[dict[str, Any]], AsyncMock],
+) -> None:
+    """All alarms of the device are returned, enabled or not, as Amazon sent them."""
+    work_alarm = _alarm(
+        alarmLabel="Work",
+        rRuleData={"recurrenceRules": ["FREQ=WEEKLY;BYDAY=MO"]},
+        recurringPattern="XXXX-WXX-1",
+    )
+    music_alarm = _alarm("idx-2", type="MusicAlarm", status="OFF")
+    mock_json_response(
+        {
+            "notifications": [
+                deepcopy(work_alarm),
+                music_alarm,
+                _alarm("idx-3", serial=TEST_SERIAL_2),
+                _alarm("idx-4", type="Timer"),
+            ]
+        }
+    )
+
+    alarms = await handler.get_alarms(make_device(TEST_SERIAL_1))
+
+    assert alarms == [
+        AmazonAlarm(
+            id=f"{TEST_DEVICE_TYPE}-{TEST_SERIAL_1}-idx-1",
+            status="ON",
+            label="Work",
+            repeat_days=["MO"],
+            next_occurrence=datetime(2026, 11, 2, 7, 30, tzinfo=UTC),
+            raw_data=work_alarm,
+        ),
+        AmazonAlarm(
+            id=f"{TEST_DEVICE_TYPE}-{TEST_SERIAL_1}-idx-2",
+            status="OFF",
+            label=None,
+            repeat_days=[],
+            next_occurrence=datetime(2026, 10, 29, 7, 30, tzinfo=UTC),
+            raw_data=music_alarm,
+        ),
+    ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        pytest.param({}, [], id="one-off"),
+        pytest.param(
+            {"recurringPattern": "P1D"},
+            ["MO", "TU", "WE", "TH", "FR", "SA", "SU"],
+            id="daily",
+        ),
+        pytest.param(
+            {"recurringPattern": "XXXX-WD"},
+            ["MO", "TU", "WE", "TH", "FR"],
+            id="weekdays",
+        ),
+        pytest.param(
+            {"rRuleData": {"recurrenceRules": ["FREQ=WEEKLY;BYDAY=WE,MO;"]}},
+            ["MO", "WE"],
+            id="rrule",
+        ),
+        pytest.param(
+            {"rRuleData": {"recurrenceRules": ["FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"]}},
+            None,
+            id="every-other-week",
+        ),
+        pytest.param(
+            {"rRuleData": {"recurrenceRules": ["FREQ=WEEKLY;BYDAY=MO;COUNT=3"]}},
+            None,
+            id="limited-count",
+        ),
+        pytest.param({"recurringPattern": "XXXX-XX-01"}, None, id="unknown"),
+        pytest.param(
+            {"rRuleData": {"recurrenceRules": ["FREQ=WEEKLY"]}},
+            None,
+            id="weekly-without-days",
+        ),
+        pytest.param(
+            {"rRuleData": {"recurrenceRules": ["FREQ=WEEKLY;BYDAY=+1MO"]}},
+            None,
+            id="unknown-day",
+        ),
+    ],
+)
+async def test_parse_repeat_days(
+    handler: AmazonAlarmHandler,
+    fields: dict[str, Any],
+    expected: list[str] | None,
+) -> None:
+    """Repeat days are read from Amazon's recurrence."""
+    assert handler._parse_repeat_days(_alarm(**fields)) == expected
+
+
+@pytest.mark.anyio
+async def test_parse_repeat_days_country_weekend(handler: AmazonAlarmHandler) -> None:
+    """Weekend alarms repeat on the weekend of the account's country."""
+    handler._session_state_data.country_specific_data("https://www.amazon.sa")
+    raw_alarm = _alarm(recurringPattern="XXXX-WE")
+
+    assert handler._parse_repeat_days(raw_alarm) == ["FR", "SA"]
+
+
+@pytest.mark.anyio
+async def test_get_alarms_empty_response(
+    handler: AmazonAlarmHandler,
+    make_device: Callable[..., AmazonDevice],
+    mock_json_response: Callable[[dict[str, Any]], AsyncMock],
+) -> None:
+    """An empty response means no alarms."""
+    mock_json_response({})
+
+    assert await handler.get_alarms(make_device(TEST_SERIAL_1)) == []

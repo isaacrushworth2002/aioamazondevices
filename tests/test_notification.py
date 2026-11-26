@@ -4,7 +4,7 @@
 """Tests for the Alexa notifications handler."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime
 from http import HTTPMethod
 from typing import Any
 from unittest.mock import AsyncMock
@@ -19,27 +19,16 @@ from aioamazondevices.exceptions import CannotRetrieveData
 from aioamazondevices.implementation import notification
 from aioamazondevices.structures import AmazonSchedule
 
-from .const import TEST_DEVICE_TYPE, TEST_SERIAL_1, TEST_SERIAL_2
+from .const import (
+    NOW,
+    TEST_DEVICE_TYPE,
+    TEST_SERIAL_1,
+    TEST_SERIAL_2,
+    FrozenDatetime,
+)
 
-# A Wednesday, so weekday and weekend rules land on different days.
-NOW = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
 NOW_MS = int(NOW.timestamp() * 1000)
 HOUR_MS = 3_600_000
-
-
-class FrozenDatetime(datetime):
-    """A datetime whose now() always returns the frozen time, NOW by default."""
-
-    frozen = NOW
-
-    @classmethod
-    def now(cls, tz: tzinfo | None = None) -> "FrozenDatetime":
-        """Return the frozen time in the given timezone."""
-        return cls.fromtimestamp(cls.frozen.timestamp(), tz=tz or UTC)
-
-    def astimezone(self, tz: tzinfo | None = None) -> "FrozenDatetime":
-        """Treat UTC as the host's local timezone."""
-        return super().astimezone(tz or UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -112,6 +101,16 @@ def _timer(
             },
             None,
             id="single-alarm-in-past",
+        ),
+        pytest.param(
+            {
+                "type": "Alarm",
+                "rRuleData": {"recurrenceRules": None},
+                "originalDate": "2026-10-28",
+                "originalTime": "18:30:00.000",
+            },
+            _at(28, 18, 30),
+            id="null-recurrence-rules",
         ),
         pytest.param(
             {"type": "Timer", "triggerTime": NOW_MS + HOUR_MS},
