@@ -21,6 +21,7 @@ from aioamazondevices.const.http import (
     CSRF_COOKIE,
     REFRESH_ACCESS_TOKEN,
     REFRESH_AUTH_COOKIES,
+    URI_ALARMS,
     URI_CAPABILITIES,
     URI_SIGNIN,
 )
@@ -67,6 +68,7 @@ async def server() -> AsyncIterator[TestServer]:
     app.router.add_get(f"/{URI_SIGNIN}", _signin)
     app.router.add_get(f"/{URI_SIGNIN}/body", _body)
     app.router.add_get(f"/{URI_CAPABILITIES}", _status_no_content)
+    app.router.add_get(f"/{URI_ALARMS}/{{status}}", _status)
     app.router.add_get("/body", _body)
     test_server = TestServer(app)
     async with test_server:
@@ -293,17 +295,32 @@ async def test_authentication_error(
     [
         pytest.param(f"/{URI_SIGNIN}", HTTPStatus.NOT_FOUND, id="signin"),
         pytest.param(f"/{URI_CAPABILITIES}", HTTPStatus.NO_CONTENT, id="capabilities"),
+        pytest.param(f"/{URI_ALARMS}/204", HTTPStatus.NO_CONTENT, id="alarms"),
     ],
 )
 async def test_expected_errors_ignored(
     api: AmazonEchoApi, server: TestServer, path: str, status: HTTPStatus
 ) -> None:
-    """The sign-in and capabilities endpoints reply with errors by design."""
+    """The sign-in, capabilities and alarms endpoints reply with errors by design."""
     _, response = await api._http_wrapper.session_request(
         HTTPMethod.GET, server.make_url(path)
     )
 
     assert response.status == status
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(f"/{URI_ALARMS}/404", id="alarms-not-found"),
+        pytest.param("/status/204", id="other-no-content"),
+    ],
+)
+async def test_alarms_errors(api: AmazonEchoApi, server: TestServer, path: str) -> None:
+    """Other statuses of the alarms API, and 204 elsewhere, are errors."""
+    with pytest.raises(CannotRetrieveData):
+        await api._http_wrapper.session_request(HTTPMethod.GET, server.make_url(path))
 
 
 @pytest.mark.anyio

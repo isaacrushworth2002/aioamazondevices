@@ -803,6 +803,23 @@ class AmazonEchoApi:
         """Return all alarms of a device, including disabled ones."""
         return await self._alarm_handler.get_alarms(device)
 
+    async def create_alarm(
+        self,
+        device: AmazonDevice,
+        scheduled_time: datetime,
+        repeat_days: list[str] | None = None,
+    ) -> None:
+        """Create an alarm on a device.
+
+        A naive scheduled_time is the device's local time, an aware one is
+        converted to this host's. repeat_days are MO, TU, ..., None for a one-off.
+        """
+        await self._alarm_handler.create_alarm(device, scheduled_time, repeat_days)
+
+    async def delete_alarm(self, alarm: AmazonAlarm) -> None:
+        """Delete an alarm."""
+        await self._alarm_handler.delete_alarm(alarm)
+
     async def call_feature_operation(
         self,
         device: AmazonDevice,
