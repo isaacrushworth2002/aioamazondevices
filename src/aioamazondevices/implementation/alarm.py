@@ -3,7 +3,7 @@
 
 """Alarm module for Amazon devices."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from http import HTTPMethod
 from typing import Any
 
@@ -82,7 +82,48 @@ class AmazonAlarmHandler(AmazonNotificationHandler):
             "endpointId": f"{device.serial_number}@{device.device_type}",
         }
         # Not retried, a retry could create a second alarm
-        await self._call_alarms_api(HTTPMethod.POST, payload, fail_fast=True)
+        await self._call_alarms_api(HTTPMethod.POST, payload=payload, fail_fast=True)
+
+    async def update_alarm(
+        self,
+        alarm: AmazonAlarm,
+        scheduled_time: datetime,
+        repeat_days: list[str] | None = None,
+    ) -> None:
+        """Change the time of an alarm, keeping its repeat days unless given."""
+        # Amazon replaces the schedule, an alarm sent without its repeat
+        # days becomes a one-off
+        if repeat_days is None:
+            if alarm.repeat_days is None:
+                raise ValueError(f"Repeat days of alarm {alarm.id} are unknown")
+            repeat_days = alarm.repeat_days
+
+        payload = {
+            "trigger": self._alarm_trigger(scheduled_time, repeat_days),
+            "extensions": [],
+            **self._alarm_assets(alarm),
+        }
+        await self._call_alarms_api(
+            HTTPMethod.PUT, alarm.raw_data["notificationIndex"], payload=payload
+        )
+
+    async def set_alarm_status(self, alarm: AmazonAlarm, enable: bool) -> None:
+        """Enable or disable an alarm."""
+        notification_index = alarm.raw_data["notificationIndex"]
+        if not enable:
+            await self._call_alarms_api(HTTPMethod.PUT, notification_index, "cancel")
+            return
+
+        # Already local, converting it could shift it across a DST change
+        next_time = self._next_alarm_time(alarm).replace(tzinfo=None)
+        payload = {
+            "trigger": self._alarm_trigger(next_time, None),
+            "extensions": [],
+            **self._alarm_assets(alarm),
+        }
+        await self._call_alarms_api(
+            HTTPMethod.PUT, notification_index, "activate", payload=payload
+        )
 
     async def delete_alarm(self, alarm: AmazonAlarm) -> None:
         """Delete an alarm."""
@@ -100,8 +141,8 @@ class AmazonAlarmHandler(AmazonNotificationHandler):
     async def _call_alarms_api(
         self,
         method: HTTPMethod,
-        payload: dict[str, Any],
-        *,
+        *path: str,
+        payload: dict[str, Any] | None = None,
         fail_fast: bool = False,
     ) -> None:
         """Call the Alexa alarms API."""
@@ -127,9 +168,9 @@ class AmazonAlarmHandler(AmazonNotificationHandler):
 
         await self._http_wrapper.session_request(
             method=method,
-            url=URL.joinpath(self._alexa_api_url, URI_ALARMS),
+            url=URL.joinpath(self._alexa_api_url, URI_ALARMS, *path),
             input_data=payload,
-            json_data=True,
+            json_data=payload is not None,
             extended_headers={
                 "Authorization": f"Bearer {access_token}",
                 "User-Agent": REQUEST_AGENT["Amazon"],
@@ -163,6 +204,39 @@ class AmazonAlarmHandler(AmazonNotificationHandler):
                 "interval": 1,
             }
         return trigger
+
+    def _alarm_assets(self, alarm: AmazonAlarm) -> dict[str, Any]:
+        """Return the tone of an alarm, to keep it when changing the alarm."""
+        if music_alarm_id := alarm.raw_data.get("musicAlarmId"):
+            asset_id = f"MUSIC-{music_alarm_id}"
+        elif sound_id := (alarm.raw_data.get("sound") or {}).get("id"):
+            asset_id = sound_id
+        else:
+            return {}
+        return {"assets": [{"type": "TONE", "assetId": asset_id}]}
+
+    def _next_alarm_time(self, alarm: AmazonAlarm) -> datetime:
+        """Return when an alarm rings next once enabled."""
+        repeat_days = alarm.repeat_days
+        schedule = alarm.raw_data | {"type": NOTIFICATION_ALARM}
+        now = datetime.now().astimezone()
+        if not (next_time := self._parse_next_occurrence(schedule)):
+            if repeat_days != []:
+                raise ValueError(f"Next occurrence of alarm {alarm.id} is unknown")
+            # One-off alarm in the past rings at the same time today or tomorrow
+            hour, minute = schedule["originalTime"].split(":")[:2]
+            next_time = now.replace(
+                hour=int(hour), minute=int(minute), second=0, microsecond=0
+            )
+
+        # The next occurrence can be up to a minute in the past
+        if next_time <= now and repeat_days is None:
+            raise ValueError(f"Next occurrence of alarm {alarm.id} is unknown")
+        while next_time <= now or (
+            repeat_days and ALARM_DAYS[next_time.weekday()] not in repeat_days
+        ):
+            next_time += timedelta(days=1)
+        return next_time
 
     def _parse_repeat_days(self, schedule: dict[str, Any]) -> list[str] | None:
         """Return the days of the week an alarm repeats on."""

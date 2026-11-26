@@ -16,7 +16,7 @@ from yarl import URL
 from aioamazondevices.api import AmazonEchoApi
 from aioamazondevices.const.http import REFRESH_ACCESS_TOKEN, REQUEST_AGENT
 from aioamazondevices.exceptions import CannotRetrieveData
-from aioamazondevices.implementation import notification
+from aioamazondevices.implementation import alarm, notification
 from aioamazondevices.implementation.alarm import AmazonAlarmHandler
 from aioamazondevices.structures import AmazonAlarm, AmazonDevice
 
@@ -35,8 +35,9 @@ SCHEDULED_TIME = datetime.fromisoformat("2026-10-29T07:30")
 
 @pytest.fixture(autouse=True)
 def frozen_now(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Freeze the time seen by the notification module."""
+    """Freeze the time seen by the notification and alarm modules."""
     monkeypatch.setattr(notification, "datetime", FrozenDatetime)
+    monkeypatch.setattr(alarm, "datetime", FrozenDatetime)
 
 
 def _alarm(
@@ -333,6 +334,183 @@ async def test_alexa_api_url_missing(
         await handler.create_alarm(make_device(TEST_SERIAL_1), SCHEDULED_TIME)
 
     session_request.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_disable_alarm(
+    handler: AmazonAlarmHandler,
+    session_request: AsyncMock,
+) -> None:
+    """Disabling an alarm cancels it without a body."""
+    await handler.set_alarm_status(_make_alarm(handler), False)
+
+    assert _alarm_calls(session_request) == [
+        (HTTPMethod.PUT, f"{ALARMS_URL}/idx-1/cancel", None)
+    ]
+    assert session_request.call_args.kwargs["json_data"] is False
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("raw_data", "scheduled_time"),
+    [
+        pytest.param(_alarm(), "2026-10-29T07:30:00", id="one-off-future"),
+        pytest.param(
+            _alarm(originalDate="2026-10-01", originalTime="13:00:00.000"),
+            "2026-10-28T13:00:00",
+            id="one-off-past-later-today",
+        ),
+        pytest.param(
+            _alarm(originalDate="2026-10-01", originalTime="07:30:00.000"),
+            "2026-10-29T07:30:00",
+            id="one-off-past-tomorrow",
+        ),
+        pytest.param(
+            _alarm(originalDate="2026-10-01", recurringPattern="XXXX-WD"),
+            "2026-10-29T07:30:00",
+            id="weekdays",
+        ),
+        pytest.param(
+            _alarm(originalDate="2026-10-28", originalTime="11:59:30.000"),
+            "2026-10-29T11:59:30",
+            id="one-off-just-rung",
+        ),
+        pytest.param(
+            _alarm(
+                originalDate="2026-10-01",
+                originalTime="11:59:30.000",
+                recurringPattern="XXXX-WXX-3",
+            ),
+            "2026-11-04T11:59:00",
+            id="weekly-just-rung",
+        ),
+    ],
+)
+async def test_enable_alarm(
+    handler: AmazonAlarmHandler,
+    session_request: AsyncMock,
+    raw_data: dict[str, Any],
+    scheduled_time: str,
+) -> None:
+    """Enabling an alarm schedules its next occurrence."""
+    await handler.set_alarm_status(_make_alarm(handler, raw_data), True)
+
+    assert _alarm_calls(session_request) == [
+        (
+            HTTPMethod.PUT,
+            f"{ALARMS_URL}/idx-1/activate",
+            {"trigger": {"scheduledTime": scheduled_time}, "extensions": []},
+        )
+    ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "raw_data",
+    [
+        pytest.param(_alarm(recurringPattern="XXXX-XX-01"), id="unknown"),
+        pytest.param(
+            _alarm(
+                originalDate="2026-10-28",
+                originalTime="11:59:30.000",
+                rRuleData={"recurrenceRules": ["FREQ=WEEKLY;INTERVAL=2;BYDAY=WE"]},
+            ),
+            id="every-other-week-just-rung",
+        ),
+    ],
+)
+async def test_enable_alarm_unknown_recurrence(
+    handler: AmazonAlarmHandler,
+    session_request: AsyncMock,
+    raw_data: dict[str, Any],
+) -> None:
+    """An alarm with a recurrence that can't be read is not enabled."""
+    with pytest.raises(ValueError, match="Next occurrence"):
+        await handler.set_alarm_status(_make_alarm(handler, raw_data), True)
+
+    session_request.assert_not_awaited()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("raw_data", "repeat_days", "payload"),
+    [
+        pytest.param(
+            _alarm(recurringPattern="XXXX-WD", sound={"id": "system_alerts_01"}),
+            None,
+            {
+                "trigger": {
+                    "scheduledTime": "2026-10-30T06:45:00",
+                    "recurrence": {
+                        "freq": "WEEKLY",
+                        "byDay": ["MO", "TU", "WE", "TH", "FR"],
+                        "interval": 1,
+                    },
+                },
+                "extensions": [],
+                "assets": [{"type": "TONE", "assetId": "system_alerts_01"}],
+            },
+            id="keeps-repeat-and-tone",
+        ),
+        pytest.param(
+            _alarm(recurringPattern="XXXX-WD", musicAlarmId="music-1"),
+            [],
+            {
+                "trigger": {"scheduledTime": "2026-10-30T06:45:00"},
+                "extensions": [],
+                "assets": [{"type": "TONE", "assetId": "MUSIC-music-1"}],
+            },
+            id="one-off-music",
+        ),
+        pytest.param(
+            _alarm(rRuleData={"recurrenceRules": ["FREQ=MONTHLY;BYMONTHDAY=1"]}),
+            ["SA", "SU"],
+            {
+                "trigger": {
+                    "scheduledTime": "2026-10-30T06:45:00",
+                    "recurrence": {
+                        "freq": "WEEKLY",
+                        "byDay": ["SA", "SU"],
+                        "interval": 1,
+                    },
+                },
+                "extensions": [],
+            },
+            id="new-repeat",
+        ),
+    ],
+)
+async def test_update_alarm(
+    handler: AmazonAlarmHandler,
+    session_request: AsyncMock,
+    raw_data: dict[str, Any],
+    repeat_days: list[str] | None,
+    payload: dict[str, Any],
+) -> None:
+    """Changing an alarm sends its schedule and tone back."""
+    await handler.update_alarm(
+        _make_alarm(handler, raw_data),
+        datetime.fromisoformat("2026-10-30T06:45"),
+        repeat_days,
+    )
+
+    assert _alarm_calls(session_request) == [
+        (HTTPMethod.PUT, f"{ALARMS_URL}/idx-1", payload)
+    ]
+
+
+@pytest.mark.anyio
+async def test_update_alarm_unknown_repeat_days(
+    handler: AmazonAlarmHandler,
+    session_request: AsyncMock,
+) -> None:
+    """An alarm repeating in an unknown way needs its repeat days."""
+    raw_data = _alarm(rRuleData={"recurrenceRules": ["FREQ=MONTHLY;BYMONTHDAY=1"]})
+
+    with pytest.raises(ValueError, match="Repeat days"):
+        await handler.update_alarm(_make_alarm(handler, raw_data), SCHEDULED_TIME)
+
+    session_request.assert_not_awaited()
 
 
 @pytest.mark.anyio

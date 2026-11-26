@@ -816,6 +816,26 @@ class AmazonEchoApi:
         """
         await self._alarm_handler.create_alarm(device, scheduled_time, repeat_days)
 
+    async def update_alarm(
+        self,
+        alarm: AmazonAlarm,
+        scheduled_time: datetime,
+        repeat_days: list[str] | None = None,
+    ) -> None:
+        """Change the time of an alarm, which also enables it.
+
+        Repeat days are kept unless given, [] makes it a one-off. Raises ValueError
+        if they are not given and can't be read.
+        """
+        await self._alarm_handler.update_alarm(alarm, scheduled_time, repeat_days)
+
+    async def set_alarm_status(self, alarm: AmazonAlarm, enable: bool) -> None:
+        """Enable or disable an alarm.
+
+        Enabling raises ValueError if the next occurrence is unknown.
+        """
+        await self._alarm_handler.set_alarm_status(alarm, enable)
+
     async def delete_alarm(self, alarm: AmazonAlarm) -> None:
         """Delete an alarm."""
         await self._alarm_handler.delete_alarm(alarm)
